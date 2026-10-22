@@ -1,4 +1,8 @@
 # Anaerobic Digestion ML Predictor
+![Python 3.9+](https://img.shields.io/badge/python-3.9+-blue.svg)
+![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-%23F7931E.svg?logo=scikit-learn&logoColor=white)
+
 
 A machine learning pipeline that estimates methane (CH₄) yield from anaerobic digestion of organic waste using a Random Forest regressor, with an interactive Gradio web interface for inference.
 
