@@ -25,21 +25,26 @@ def calculate_methane_yield(df: pd.DataFrame, rng: np.random.Generator) -> np.nd
     return np.clip(base_yield + noise, 0.0, None).round(2)
 
 
-def main() -> None:
-    rng = np.random.default_rng(RANDOM_STATE)
+def generate(n_rows: int = N_ROWS, seed: int = RANDOM_STATE) -> pd.DataFrame:
+    """Return a reproducible synthetic dataset of operating conditions and CH4 yield."""
+    rng = np.random.default_rng(seed)
     df = pd.DataFrame(
         {
-            "pH_level": rng.uniform(6.5, 8.0, N_ROWS).round(2),
-            "temperature_C": rng.uniform(30.0, 55.0, N_ROWS).round(1),
-            "organic_loading_rate": rng.uniform(1.0, 4.0, N_ROWS).round(2),
-            "retention_time_days": rng.uniform(15.0, 40.0, N_ROWS).round(1),
+            "pH_level": rng.uniform(6.5, 8.0, n_rows).round(2),
+            "temperature_C": rng.uniform(30.0, 55.0, n_rows).round(1),
+            "organic_loading_rate": rng.uniform(1.0, 4.0, n_rows).round(2),
+            "retention_time_days": rng.uniform(15.0, 40.0, n_rows).round(1),
         }
     )
     df["methane_yield_L_CH4"] = calculate_methane_yield(df, rng)
+    return df
 
-    OUTPUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(OUTPUT_PATH, index=False)
-    print(f"Saved {len(df)} rows to {OUTPUT_PATH.relative_to(ROOT)}")
+
+def main(output_path: Path = OUTPUT_PATH) -> None:
+    df = generate()
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    df.to_csv(output_path, index=False)
+    print(f"Saved {len(df)} rows to {output_path}")
 
 
 if __name__ == "__main__":
