@@ -18,11 +18,14 @@ TARGET = "methane_yield_L_CH4"
 RANDOM_STATE = 42
 
 
-def main() -> None:
-    if not DATA_PATH.exists():
-        sys.exit(f"Error: Dataset not found at {DATA_PATH}. Run 'python scripts/generate_data.py' first.")
+def train(data_path: Path = DATA_PATH, model_path: Path = MODEL_PATH) -> dict:
+    """Fit, evaluate and save the model; return the evaluation summary."""
+    if not data_path.exists():
+        raise FileNotFoundError(
+            f"Dataset not found at {data_path}. Run 'python scripts/generate_data.py' first."
+        )
 
-    df = pd.read_csv(DATA_PATH)
+    df = pd.read_csv(data_path)
     X = df[FEATURES]
     y = df[TARGET]
 
@@ -41,27 +44,44 @@ def main() -> None:
     model.fit(X_train, y_train)
 
     predictions = model.predict(X_test)
-    rmse = np.sqrt(mean_squared_error(y_test, predictions))
-    r2 = r2_score(y_test, predictions)
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, model_path)
+    return {
+        "rows": len(df),
+        "train_rows": len(X_train),
+        "test_rows": len(X_test),
+        "cv_r2_mean": float(cv_r2.mean()),
+        "cv_r2_std": float(cv_r2.std()),
+        "rmse": float(np.sqrt(mean_squared_error(y_test, predictions))),
+        "r2": float(r2_score(y_test, predictions)),
+        "importances": dict(zip(FEATURES, model.feature_importances_)),
+        "model_path": model_path,
+    }
 
-    MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, MODEL_PATH)
 
+def main() -> None:
+    try:
+        summary = train()
+    except FileNotFoundError as error:
+        sys.exit(f"Error: {error}")
     print("=" * 45)
     print("Random Forest Training & Validation Summary")
     print("=" * 45)
-    print(f"Dataset Size       : {len(df)} total ({len(X_train)} train, {len(X_test)} test)")
-    print(f"5-Fold CV Mean R²  : {cv_r2.mean():.4f} (± {cv_r2.std():.4f})")
-    print(f"Test Set RMSE      : {rmse:.3f} L CH₄")
-    print(f"Test Set R²        : {r2:.4f}")
+    print(
+        f"Dataset Size       : {summary['rows']} total "
+        f"({summary['train_rows']} train, {summary['test_rows']} test)"
+    )
+    print(f"5-Fold CV Mean R²  : {summary['cv_r2_mean']:.4f} (± {summary['cv_r2_std']:.4f})")
+    print(f"Test Set RMSE      : {summary['rmse']:.3f} L CH₄/kg VS")
+    print(f"Test Set R²        : {summary['r2']:.4f}")
     print("-" * 45)
     print("Relative Feature Importances:")
     for feature, importance in sorted(
-        zip(FEATURES, model.feature_importances_), key=lambda x: x[1], reverse=True
+        summary["importances"].items(), key=lambda x: x[1], reverse=True
     ):
         print(f"  - {feature:<22}: {importance * 100:.2f}%")
     print("=" * 45)
-    print(f"Model saved to: {MODEL_PATH.relative_to(ROOT)}")
+    print(f"Model saved to: {summary['model_path']}")
 
 
 if __name__ == "__main__":
